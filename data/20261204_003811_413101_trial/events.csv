@@ -1,0 +1,7 @@
+timestamp,elapsed_s,occupants,ventilation,note
+2026-12-04T00:38:11.414+03:00,0.001,unknown,unknown,Session started
+2026-12-04T00:38:19.990+03:00,8.577,unknown,unknown,Collecting consecutive valid samples: 1/6.
+2026-12-04T00:38:45.010+03:00,33.597,unknown,unknown,CO2 high; 60-second alert timer running / Check temperature
+2026-12-04T00:38:59.938+03:00,48.524,unknown,unknown,CO2 high; 60-second alert timer running
+2026-12-04T00:39:44.898+03:00,93.484,unknown,unknown,Check ventilation
+2026-12-04T00:40:52.413+03:00,160.998,unknown,unknown,Data interrupted; alerts suspended. Check USB and sensor connections.

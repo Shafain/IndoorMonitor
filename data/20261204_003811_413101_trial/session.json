@@ -1,0 +1,14 @@
+{
+  "kind": "trial",
+  "room": "Room",
+  "started_at": "2026-12-04T00:38:11.413+03:00",
+  "completed": true,
+  "duration_s": 167.709,
+  "initial_occupants": "unknown",
+  "initial_ventilation": "unknown",
+  "hardware": "Arduino Uno R3 + SCD41",
+  "reference_device": "Not recorded; add details in events",
+  "thresholds": "Project settings, not universal safety limits",
+  "analysis": "Six-sample causal averages drive rule alerts",
+  "ended_at": "2026-12-04T00:40:59.124+03:00"
+}

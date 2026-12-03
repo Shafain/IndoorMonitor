@@ -1,0 +1,4 @@
+timestamp,elapsed_s,occupants,ventilation,note
+2026-12-04T00:41:17.445+03:00,0.002,unknown,unknown,Session started
+2026-12-04T00:41:25.895+03:00,8.452,unknown,unknown,Collecting consecutive valid samples: 1/6.
+2026-12-04T00:41:50.975+03:00,33.531,unknown,unknown,CO2 high; 60-second alert timer running / Check temperature
