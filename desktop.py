@@ -15,6 +15,7 @@ from serial.tools import list_ports
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from core import Monitor, parse_packet
+from conditions import assess
 from model import predict, train_and_evaluate
 
 FIELDS=['timestamp','elapsed_s','device_ms','co2_ppm','temp_c','rh_pct','valid','error','status','mean_co2','mean_temp','mean_rh','ventilation_alert','comfort_temperature','comfort_humidity','forecast_5min_ppm','forecast_alert','occupants','ventilation']
@@ -198,7 +199,8 @@ class App:
             self.state.set(self.monitor.status+' | Ventilation and comfort alerts suspended')
         elif self.monitor.mean is None:self.state.set('LIVE | Building six-sample average')
         else:self.state.set('LIVE | Ventilation: '+('ALERT' if self.monitor.vent else 'no active alert')+' | Comfort: '+('ALERT' if any(self.monitor.comfort) else 'within project range'))
-        self.advice.set(self.monitor.recommendation())
+        current=assess(values, self.connected and self.monitor.status=='VALID')
+        self.advice.set(current['title']+' — '+' '.join(current['actions'])+' | Timed analysis: '+self.monitor.recommendation())
         if self.last_forecast is not None and self.monitor.status=='VALID':
             warning=self.last_forecast>1000 and self.monitor.mean[0]<1000
             self.forecast.set(f'5-minute forecast: {self.last_forecast:.0f} ppm'+(' | Forecast warning' if warning else ''))
