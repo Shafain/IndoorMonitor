@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+.env
+.venv/
+data/
+reports/
+model.json
+*.xcuserstate
+xcuserdata/
+DerivedData/
+build/
