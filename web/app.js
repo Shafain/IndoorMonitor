@@ -104,15 +104,3 @@ async function recording(path,body){busy=true;render();try{await api(path,body);
 $('record-form').onsubmit=e=>{e.preventDefault();recording('sessions/start',{room:$('room').value,kind:$('kind').value});};$('stop-recording').onclick=()=>recording('sessions/finish',{});
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 render();(async function loop(){await poll();setTimeout(loop,2000);})();setInterval(render,1000);
-
-const hardwareStory = document.querySelector('.hardware-story');
-const assembly = document.querySelector('.assembly');
-function positionParts() {
-  if (!hardwareStory.offsetHeight) return;
-  const bounds = hardwareStory.getBoundingClientRect();
-  const progress = Math.min(1,Math.max(0,(100-bounds.top)/(bounds.height-innerHeight+140)));
-  assembly.style.setProperty('--open',String(progress));
-}
-window.addEventListener('scroll',positionParts,{passive:true});
-window.addEventListener('resize',positionParts);
-document.querySelector('[data-page="hardware"]').addEventListener('click',positionParts);

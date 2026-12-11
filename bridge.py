@@ -202,11 +202,13 @@ def make_handler(state, token=''):
                 except (FileNotFoundError, ValueError): self.reply(404, {'error':'Session not found'})
                 return
             files = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/icon.svg':'icon.svg'}
+            files.update({'/enclosure.js': 'enclosure.js', '/case/base.stl': 'case/base.stl',
+                          '/case/lid.stl': 'case/lid.stl'})
             if path not in files:
                 self.reply(404, {'error':'Not found'}); return
             file = state.root/'web'/files[path]
-            mime = {'html':'text/html','js':'text/javascript','css':'text/css','svg':'image/svg+xml','webmanifest':'application/manifest+json'}[file.suffix[1:]]
-            self.reply(200, file.read_bytes(), mime+'; charset=utf-8')
+            mime = {'html':'text/html','js':'text/javascript','css':'text/css','stl':'model/stl','svg':'image/svg+xml','webmanifest':'application/manifest+json'}[file.suffix[1:]]
+            self.reply(200, file.read_bytes(), mime if file.suffix == '.stl' else mime+'; charset=utf-8')
 
         def do_POST(self):
             if not self.allowed(write=True): return
