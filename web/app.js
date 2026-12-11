@@ -26,13 +26,12 @@ function render(){
   if($('overall-title').textContent!==a.title)$('overall-title').textContent=a.title;
   if($('overall-summary').textContent!==a.summary)$('overall-summary').textContent=a.summary;
   $('updated').textContent=fresh?'Updated '+Math.floor(age)+'s ago':snapshot?.timestamp?'Waiting for a fresh reading':'No reading yet';
-  $('demo-banner').hidden=snapshot?.source!=='demo';
-  $('connection').textContent=!snapshot?'Service offline':snapshot.source==='demo'?'Demo data':fresh?'● Live sensor':snapshot.connected?'Waiting for sensor':'Sensor disconnected';
+  $('connection').textContent=!snapshot?'Service offline':fresh?'● Live sensor':snapshot.connected?'Waiting for sensor':'Sensor disconnected';
   $('connection-detail').textContent=snapshot?.message||connectionError||'Cannot reach the service. Start bridge.py on your laptop, or enter your access token below.';
   $('metrics').replaceChildren(...a.metrics.map(m=>{
     const card=el('article','metric-card'),top=el('div','metric-top',m.label);top.append(el('span','metric-icon',m.key==='co2'?'↗':m.key==='temperature'?'°':'◌'));
     const value=el('div','metric-value',m.value==null?'—':m.key==='co2'?number.format(m.value):m.value.toFixed(1));value.append(el('span','metric-unit',m.unit));
-    card.append(top,value,el('div','metric-status '+m.state,(m.state==='good'?'✓ ':m.state==='unknown'?'— ':'! ')+labels[m.state]),el('p','metric-range',ranges[m.key]));return card;
+    card.append(top,value,miniGraph(m.key),el('div','metric-status '+m.state,(m.state==='good'?'✓ ':m.state==='unknown'?'— ':'! ')+labels[m.state]),el('p','metric-range',ranges[m.key]));return card;
   }));
   $('actions').replaceChildren(...a.actions.map(action=>el('li','',action)));
   const session=snapshot?.session;
@@ -42,6 +41,37 @@ function render(){
   drawChart();
 }
 function svg(tag,attrs,text){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;return e;}
+function miniGraph(key) {
+  const graph = svg('svg', {viewBox:'0 0 240 58', class:'mini-graph', role:'img'});
+  const history = (snapshot?.history || []).slice(-48);
+  const readings = history.map(row => row[key]).filter(Number.isFinite);
+  graph.setAttribute('aria-label', readings.length ? 'Recent readings, from '+Math.min(...readings)+' to '+Math.max(...readings) : 'Waiting for readings');
+  if (!readings.length) return graph;
+  const low = Math.min(...readings), high = Math.max(...readings);
+  const spread = Math.max(high-low, key === 'co2' ? 30 : 0.5);
+  const y = value => 31 - (value-(high+low)/2)*43/spread;
+  let segment = [], previousTime = 0;
+  function finishSegment() {
+    if (!segment.length) return;
+    const coords = segment.map(point => point.join(',')).join(' ');
+    graph.append(svg('polygon',{points:segment[0][0]+',56 '+coords+' '+segment.at(-1)[0]+',56',class:'area'}));
+    graph.append(svg('polyline',{points:coords,class:'trace'}));
+    const [cx,cy] = segment.at(-1);
+    graph.append(svg('circle',{cx,cy,r:2.6,class:'sample'}));
+    segment=[];
+  }
+  history.forEach((row,index) => {
+    const time = Date.parse(row.timestamp);
+    if (!Number.isFinite(row[key]) || time-previousTime>7500) finishSegment();
+    previousTime=time;
+    if (!Number.isFinite(row[key])) return;
+    const x=4+(48-history.length+index)*4.9;
+    if(key==='co2') graph.append(svg('rect',{x,y:y(row[key]),width:3,height:56-y(row[key]),rx:1,class:'sample'}));
+    else segment.push([x,y(row[key])]);
+  });
+  finishSegment();
+  return graph;
+}
 function drawChart(){
   const chart=$('chart');chart.replaceChildren();
   const name=unknown.metrics.find(m=>m.key===metric).label, unit=unknown.metrics.find(m=>m.key===metric).unit;
@@ -52,14 +82,14 @@ function drawChart(){
   $('chart-empty').hidden=valid.length>0;
   const desc=valid.length?`${valid.length} measurements. Lowest ${Math.min(...valid.map(r=>r[metric])).toFixed(1)} ${unit}, highest ${Math.max(...valid.map(r=>r[metric])).toFixed(1)} ${unit}. Latest ${valid.at(-1)[metric].toFixed(1)} ${unit}.`:'No measurements in this period.';
   chart.append(svg('desc',{id:'chart-desc'},desc));if(!valid.length)return;
-  let lo=Math.min(...valid.map(r=>r[metric])),hi=Math.max(...valid.map(r=>r[metric]));const pad=Math.max((hi-lo)*.2,metric==='co2'?50:1);lo=Math.max(0,lo-pad);hi+=pad;
+  let lo=Math.min(...valid.map(r=>r[metric])),hi=Math.max(...valid.map(r=>r[metric]));const pad=Math.max((hi-lo)*.2,metric==='co2'?50:1);lo=metric==='temperature'?lo-pad:Math.max(0,lo-pad);hi+=pad;
   const x=t=>48+(t-start)/(end-start)*535, y=v=>160-(v-lo)/(hi-lo)*140;
   for(let i=0;i<3;i++){const v=lo+(hi-lo)*i/2,yy=y(v);chart.append(svg('line',{x1:48,x2:585,y1:yy,y2:yy,class:'grid'}),svg('text',{x:40,y:yy+4,'text-anchor':'end'},Math.round(v)));}
   chart.append(svg('text',{x:48,y:188},new Date(start).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),svg('text',{x:585,y:188,'text-anchor':'end'},'Now'));
   let d='',previous=null;for(const r of rows){if(!Number.isFinite(r[metric])){previous=null;continue;}const connected=previous&&r.time-previous.time<=7500;d+=(connected?' L':' M')+x(r.time).toFixed(2)+','+y(r[metric]).toFixed(2);previous=r;}
   chart.append(svg('path',{d,class:'trend'}));const last=valid.at(-1);chart.append(svg('circle',{cx:x(last.time),cy:y(last[metric]),r:3,class:'point'}));
 }
-async function poll(){try{snapshot=await(await api('status')).json();receivedAt=Date.now();connectionError='';}catch(error){snapshot=null;connectionError=error.message;}render();}
+async function poll(){try{snapshot=await(await api('status')).json();if(snapshot.source!=='sensor')throw new Error('Start the USB sensor service.');receivedAt=Date.now();connectionError='';}catch(error){snapshot=null;connectionError=error.message;}render();}
 async function history(){
   const list=$('session-list');list.replaceChildren(el('p','muted','Loading recordings…'));
   try{const sessions=await(await api('sessions')).json();if(!sessions.length){list.replaceChildren(el('div','empty-state','No recordings yet. Start one from Overview.'));return;}
@@ -74,3 +104,15 @@ async function recording(path,body){busy=true;render();try{await api(path,body);
 $('record-form').onsubmit=e=>{e.preventDefault();recording('sessions/start',{room:$('room').value,kind:$('kind').value});};$('stop-recording').onclick=()=>recording('sessions/finish',{});
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 render();(async function loop(){await poll();setTimeout(loop,2000);})();setInterval(render,1000);
+
+const hardwareStory = document.querySelector('.hardware-story');
+const assembly = document.querySelector('.assembly');
+function positionParts() {
+  if (!hardwareStory.offsetHeight) return;
+  const bounds = hardwareStory.getBoundingClientRect();
+  const progress = Math.min(1,Math.max(0,(100-bounds.top)/(bounds.height-innerHeight+140)));
+  assembly.style.setProperty('--open',String(progress));
+}
+window.addEventListener('scroll',positionParts,{passive:true});
+window.addEventListener('resize',positionParts);
+document.querySelector('[data-page="hardware"]').addEventListener('click',positionParts);

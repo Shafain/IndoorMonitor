@@ -46,11 +46,11 @@ class BridgeTests(unittest.TestCase):
         b.sample(10000,(2286,23,45),now=110)
         self.assertEqual(b.snapshot(110)['assessment']['state'],'bad')
 
-    def test_demo_recordings_never_study(self):
-        b=self.bridge;b.demo=True
+    def test_sensor_recordings_persist(self):
+        b=self.bridge
         meta=b.start_session('Test room','study')
         self.addCleanup(lambda: b.finish_session() if b.recording else None)
-        self.assertEqual(meta['kind'],'demo')
+        self.assertEqual(meta['kind'],'study')
         b.sample(0,(700,23,45));b.sample(5000,None,'MISSING')
         finished=b.finish_session()
         self.assertTrue(finished['completed'])
@@ -70,7 +70,7 @@ class BridgeTests(unittest.TestCase):
 class HTTPTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-        self.state=Bridge(self.tmp.name,demo=True)
+        self.state=Bridge(self.tmp.name)
         self.server=ThreadingHTTPServer(('127.0.0.1',0),make_handler(self.state,'test-access-token'))
         self.worker=threading.Thread(target=self.server.serve_forever,daemon=True);self.worker.start()
         self.addCleanup(self.close)
@@ -88,7 +88,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request('/api/status')[0],401)
         headers={'Authorization':'Bearer test-access-token'}
         status,data=self.request('/api/status',headers=headers)
-        self.assertEqual(status,200);self.assertEqual(data['source'],'demo')
+        self.assertEqual(status,200);self.assertEqual(data['source'],'sensor')
         self.assertEqual(data['assessment']['state'],'unknown')
         headers['Origin']='https://unrelated.example'
         self.assertEqual(self.request('/api/status',headers=headers)[0],403)
@@ -97,7 +97,7 @@ class HTTPTests(unittest.TestCase):
         headers={'Authorization':'Bearer test-access-token','Content-Type':'application/json'}
         self.assertEqual(self.request('/api/sessions/start','POST','{}',headers)[0],400)
         status,data=self.request('/api/sessions/start','POST',json.dumps({'room':'Office','kind':'study'}),headers)
-        self.assertEqual(status,200);self.assertEqual(data['kind'],'demo')
+        self.assertEqual(status,200);self.assertEqual(data['kind'],'study')
         self.assertEqual(self.request('/api/sessions/finish','POST','{}',headers)[0],200)
         self.assertEqual(self.request('/api/sessions',headers=headers)[1][0]['room'],'Office')
 

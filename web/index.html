@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f2f2f7">
-  <title>Indoor — Your room, understood</title>
+  <meta name="color-scheme" content="dark"><meta name="theme-color" content="#08090b">
+  <title>Indoor · Room monitor</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -14,15 +14,15 @@
   <nav aria-label="Main navigation">
     <button class="nav-item selected" data-page="overview" aria-current="page"><span aria-hidden="true">◫</span> Overview</button>
     <button class="nav-item" data-page="history"><span aria-hidden="true">◷</span> Recordings</button>
+    <button class="nav-item" data-page="hardware"><span aria-hidden="true">◇</span> Hardware</button>
     <button class="nav-item" data-page="settings"><span aria-hidden="true">⚙</span> Settings</button>
   </nav>
-  <div class="sidebar-note"><span class="connection-dot" aria-hidden="true"></span> Made for your space<p>Readings stay on your laptop.<br>Understand your room, one reading at a time.</p></div>
+  <div class="sidebar-note">Arduino Uno R3<br><small>SCD41 · USB serial</small></div>
 </aside>
 <main id="main">
   <header class="topbar"><span id="today"></span><span class="connection-pill" id="connection">Connecting…</span></header>
-  <div class="demo-banner" id="demo-banner" hidden>DEMO MODE · Simulated readings. These are not measurements of your room.</div>
   <section id="overview" class="page">
-    <div class="page-heading"><div><p class="eyebrow">YOUR SPACE, AT A GLANCE</p><h1>Room overview</h1><p class="subheading">A little clarity about the air around you.</p></div><span class="hardware">UNO + SCD41</span></div>
+    <div class="page-heading"><div><h1>Room overview</h1><p class="subheading">Current conditions from your room sensor.</p></div><span class="hardware">UNO + SCD41</span></div>
     <article class="condition-hero unknown" id="hero" aria-labelledby="overall-title">
       <div class="hero-top"><span class="eyebrow">OVERALL CONDITIONS</span><span class="state-label" id="overall-state">Unknown</span></div>
       <div class="hero-content"><span class="condition-symbol" id="overall-symbol" aria-hidden="true">—</span><div aria-live="polite" aria-atomic="true"><h2 id="overall-title">Waiting for your room</h2><p id="overall-summary">Connect your monitor to see current conditions.</p></div></div>
@@ -30,21 +30,26 @@
     </article>
     <div class="metric-grid" id="metrics"></div>
     <div class="detail-grid">
-      <article class="panel trend-panel"><div class="panel-heading"><div><p class="eyebrow">THE BIGGER PICTURE</p><h2>Recent readings</h2></div><select id="time-range" aria-label="Chart time range"><option value="15">Last 15 minutes</option><option value="60">Last hour</option></select></div>
+      <article class="panel trend-panel"><div class="panel-heading"><div><h2>Recent readings</h2></div><select id="time-range" aria-label="Chart time range"><option value="15">Last 15 minutes</option><option value="60">Last hour</option></select></div>
         <div class="segmented" role="group" aria-label="Chart measurement"><button data-metric="co2" aria-pressed="true">CO₂</button><button data-metric="temperature" aria-pressed="false">Temperature</button><button data-metric="humidity" aria-pressed="false">Humidity</button></div>
         <div class="chart-wrap"><svg id="chart" viewBox="0 0 600 200" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">Recent carbon dioxide readings</title><desc id="chart-desc">Waiting for data.</desc></svg><p id="chart-empty">Your trend will appear as readings arrive.</p></div><p class="caption">Gaps indicate unavailable data. The line shows individual measurements.</p>
       </article>
-      <article class="panel advice-panel"><p class="eyebrow">A HELPFUL NEXT STEP</p><h2>What you can do</h2><ul id="actions"><li>Check that the monitor is connected to your laptop.</li></ul><div class="range-note">These are your project’s comfort targets, not a certification of air quality or health.</div></article>
+      <article class="panel advice-panel"><h2>What you can do</h2><ul id="actions"><li>Check that the monitor is connected to your laptop.</li></ul><div class="range-note">These are your project’s comfort targets, not a certification of air quality or health.</div></article>
     </div>
     <article class="panel recording-panel"><div><h2>Keep a record</h2><p class="muted" id="recording-description">Save a session to compare your room over time.</p></div><form id="record-form"><label class="sr-only" for="room">Room name</label><input id="room" placeholder="Room name" maxlength="80" required value="My room"><label class="sr-only" for="kind">Recording type</label><select id="kind"><option value="trial">Trial</option><option value="study">Study</option></select><button class="primary" id="record-button" type="submit">Start recording</button></form><button id="stop-recording" class="primary" hidden>Finish recording</button></article>
   </section>
-  <section id="history" class="page" hidden><div class="page-heading"><div><p class="eyebrow">YOUR ROOM OVER TIME</p><h1>Recordings</h1><p class="subheading">Saved on your laptop. Ready to explore or export.</p></div><button id="refresh-history" class="secondary">Refresh</button></div><div id="session-list" class="panel"><p class="muted">Loading recordings…</p></div></section>
-  <section id="settings" class="page" hidden><div class="page-heading"><div><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Settings</h1><p class="subheading">Understand your connection and comfort targets.</p></div></div>
-    <article class="panel settings-panel"><h2>Your connection</h2><p id="connection-detail" class="muted">Waiting for the local service.</p><p>The Arduino connects to your laptop by USB. This page and the iPhone app read the same local service.</p><form id="token-form"><label for="token">Bridge access token <span class="muted">· required for Wi-Fi access</span></label><div class="input-row"><input id="token" type="password" autocomplete="off" placeholder="Enter the token from your laptop"><button class="primary">Connect</button></div><p class="caption">Kept in memory for this tab only. Use the laptop’s local IP address to connect from your phone.</p></form></article>
+  <section id="history" class="page" hidden><div class="page-heading"><div><h1>Recordings</h1><p class="subheading">Saved on your laptop. Ready to explore or export.</p></div><button id="refresh-history" class="secondary">Refresh</button></div><div id="session-list" class="panel"><p class="muted">Loading recordings…</p></div></section>
+  <section id="hardware" class="page" hidden>
+    <div class="page-heading"><div><h1>Inside Indoor</h1><p class="subheading">Scroll to open the enclosure and explore the parts.</p></div></div>
+    <div class="hardware-story"><div class="hardware-stage panel"><div class="assembly" aria-hidden="true">
+      <div class="tray"></div><div class="part uno"><b>UNO</b><i></i></div><div class="part sensor"><i></i></div>
+      <div class="part display"><b>OLED</b></div><div class="part lens"></div><div class="lid"><b>Indoor</b></div>
+    </div></div><div class="hardware-details"><article class="panel"><h2>OLED screen</h2><p>The 128 × 64 OLED displays the CO₂, temperature and humidity sample. Its software I²C lines connect to A2 and A3.</p></article><article class="panel"><h2>SCD41 sensor</h2><p>Measures carbon dioxide, temperature and relative humidity. SDA connects to A4 and SCL to A5.</p></article><article class="panel"><h2>Lens</h2><p>Shown as a transparent layer in the enclosure illustration. Its exact placement and dimensions are schematic.</p></article><article class="panel"><h2>Arduino Uno R3</h2><p>Reads the sensor, updates the OLED and sends the same sample over USB to Indoor.</p></article></div></div></section>
+  <section id="settings" class="page" hidden><div class="page-heading"><div><h1>Settings</h1><p class="subheading">Understand your connection and comfort targets.</p></div></div>
+    <article class="panel settings-panel"><h2>Your connection</h2><p id="connection-detail" class="muted">Waiting for the local service.</p><p>The Arduino sends one sample over USB approximately every five seconds.</p><form id="token-form"><label for="token">Bridge access token <span class="muted">· required for Wi-Fi access</span></label><div class="input-row"><input id="token" type="password" autocomplete="off" placeholder="Enter the token from your laptop"><button class="primary">Connect</button></div><p class="caption">Kept in memory for this tab only. Use the laptop’s local IP address to connect from your phone.</p></form></article>
     <article class="panel settings-panel"><h2>What “good” means</h2><p class="muted">All three readings must be within these inclusive project ranges.</p><dl class="targets"><div><dt>Carbon dioxide</dt><dd>≤ 1,000 ppm</dd></div><div><dt>Temperature</dt><dd>20–26 °C</dd></div><div><dt>Relative humidity</dt><dd>30–60 %</dd></div></dl><p>Outside any range: <strong>Needs attention</strong>. Missing, invalid, or older than 7 seconds: <strong>Unknown</strong>.</p><p class="caption">This immediate assessment is separate from the desktop app’s sustained ventilation alert. These targets describe project comfort conditions, not all possible indoor pollutants.</p></article>
-    <article class="panel settings-panel"><h2>Designed to be easy to read</h2><p>Appearance follows your device’s light or dark setting. Status is communicated with words and symbols as well as colour.</p></article>
   </section>
   <p class="notice" id="notice" role="status" hidden></p>
-  <footer>Indoor Monitor <span>Clear readings. Thoughtful decisions.</span></footer>
+  <footer>Indoor · Room monitor</footer>
 </main>
 </body></html>

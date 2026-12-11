@@ -1,7 +1,7 @@
 """Local USB-to-HTTP bridge for the web UI and native iOS app.
 
-Run: python bridge.py --port COM6
-Demo: python bridge.py --demo (synthetic data, never study data)
+Run: python bridge.py --port COM7
+Use the same USB port and CSV packet format as desktop.py.
 LAN: set INDOOR_MONITOR_TOKEN, then --host 0.0.0.0. Use a trusted LAN only.
 """
 import argparse
@@ -29,9 +29,8 @@ def iso():
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 
 class Bridge:
-    def __init__(self, root=ROOT, demo=False):
+    def __init__(self, root=ROOT):
         self.root = Path(root)
-        self.demo = demo
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.monitor = Monitor()
@@ -39,8 +38,8 @@ class Bridge:
         self.last_sample = None
         self.timestamp = None
         self.device_ms = None
-        self.connected = demo
-        self.message = 'Demonstration data' if demo else 'Waiting for the USB monitor'
+        self.connected = False
+        self.message = 'Waiting for the USB monitor'
         self.history = deque(maxlen=720)
         self.recording = None
 
@@ -69,7 +68,7 @@ class Bridge:
         with self.lock:
             age = None if self.last_sample is None else max(0, now-self.last_sample)
             fresh = self.connected and age is not None and age <= 7 and self.values is not None
-            return dict(schema_version=1, source='demo' if self.demo else 'sensor',
+            return dict(schema_version=1, source='sensor',
                         connected=self.connected, fresh=fresh, age_seconds=age,
                         timestamp=self.timestamp, message=self.message,
                         assessment=assess(self.values, fresh),
@@ -86,12 +85,11 @@ class Bridge:
             room = room.strip()
             if not room or len(room) > 80:
                 raise ValueError('Enter a room name of 1–80 characters.')
-            kind = 'demo' if self.demo else kind
             session_id = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_%f') + '_' + kind
             folder = self.root / 'data' / session_id
             folder.mkdir(parents=True)
             meta = dict(id=session_id, kind=kind, room=room, started_at=iso(), completed=False,
-                        duration_s=0, hardware='Demo' if self.demo else 'Arduino Uno R3 + SCD41')
+                        duration_s=0, hardware='Arduino Uno R3 + SCD41')
             (folder/'session.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
             stream = (folder/'readings.csv').open('w', newline='', encoding='utf-8')
             writer = csv.writer(stream); writer.writerow(FIELDS); stream.flush()
@@ -131,16 +129,6 @@ class Bridge:
         return path.read_bytes()
 
     def run(self, port):
-        if self.demo:
-            i = 0
-            while not self.stop.is_set():
-                # Explicit demo switches between good, high CO2, hot, and humid.
-                phase = (i//6) % 4
-                self.sample(i*5000, (650 if phase == 0 else 1500 if phase == 1 else 780,
-                                    28 if phase == 2 else 23.5, 68 if phase == 3 else 45))
-                i += 1
-                self.stop.wait(5)
-            return
         try:
             import serial
         except ImportError:
@@ -239,19 +227,18 @@ def make_handler(state, token=''):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', default='COM6')
+    parser.add_argument('--port', default='COM7')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--http-port', default=8765, type=int)
-    parser.add_argument('--demo', action='store_true')
     args = parser.parse_args()
     token = os.environ.get('INDOOR_MONITOR_TOKEN','')
     if args.host not in ('127.0.0.1','localhost') and len(token) < 16:
         parser.error('For LAN access, set INDOOR_MONITOR_TOKEN to at least 16 characters.')
-    state = Bridge(demo=args.demo)
+    state = Bridge()
     server = ThreadingHTTPServer((args.host,args.http_port), make_handler(state,token))
     worker = threading.Thread(target=state.run, args=(args.port,), daemon=True); worker.start()
     print(f'Indoor Monitor: http://localhost:{args.http_port}', flush=True)
-    print('DEMO DATA — not real room readings' if args.demo else f'USB source: {args.port}', flush=True)
+    print(f'USB source: {args.port}', flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally:
