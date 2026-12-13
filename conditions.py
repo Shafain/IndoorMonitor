@@ -1,4 +1,4 @@
-"""Shared current-room assessment for desktop, web and iOS.
+"""Shared current-room assessment for the Indoor dashboard.
 
 These project comfort ranges are not a health or safety certification.
 The instantaneous assessment is separate from Monitor's timed alerts.

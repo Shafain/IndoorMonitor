@@ -10,13 +10,13 @@ Connect the Uno and close other apps using its serial port. In the repository fo
 python bridge.py --port COM7
 ```
 
-Open http://localhost:8765. Use the port assigned to the Uno in Device Manager if it changes. Python 3.10+ and the bundled pyserial driver are sufficient. Close the bridge with Ctrl+C before using the [desktop study tools](README.txt).
+Open http://localhost:8765. Use the port assigned to the Uno in Device Manager if it changes. Python 3.10+ and the bundled pyserial driver are sufficient.
 
 ## Read the dashboard
 
-Good requires CO₂ at or below 1,000 ppm, temperature from 20 to 26 °C and humidity from 30 to 60%. Any reading outside these project ranges needs attention. Invalid packets, a disconnected sensor and readings older than seven seconds give an unknown assessment. The desktop's timed ventilation alert still uses a six-sample average.
+Good requires CO₂ at or below 1,000 ppm, temperature from 20 to 26 °C and humidity from 30 to 60%. Any reading outside these project ranges needs attention. Invalid packets, a disconnected sensor and readings older than seven seconds give an unknown assessment. Each measurement turns green in range, red outside its range and gray while unavailable.
 
-The overview includes recent samples and a selectable 15-minute or one-hour chart. Recordings lists saved sessions and exports CSV. Hardware shows a scroll-controlled schematic of the enclosure, OLED, sensor, lens and Uno. The brand artwork is [Indoor.png](Indoor.png).
+The overview includes recent samples and a selectable 15-minute or one-hour chart. In Recordings, choose **View graphs** to see all three measurements over the session, including older CSVs. Gaps indicate missed samples. **Download CSV** exports the original data. Hardware shows a scroll-controlled schematic of the enclosure, OLED, sensor, lens and Uno. The brand artwork is [Indoor.png](Indoor.png).
 
 ## Connect a phone by QR
 
@@ -32,11 +32,13 @@ python bridge.py --port COM7 --host 0.0.0.0
 3. Scan the QR code with the phone camera and open the link. Both devices must be on the same accessible trusted Wi-Fi/LAN.
 4. Live readings and recordings are available without typing an IP or token. Refreshing the same tab keeps the paired session; a new tab, expired session or restarted bridge may require another scan.
 
-The QR code is generated locally, expires after 120 seconds, and can be used only once. Each paired browser has a separate credential (valid for 24 hours, in memory on the bridge). Manage or disconnect devices from the laptop's pairing dialog. No master token appears in the QR. To retain manual token access, set INDOOR_MONITOR_TOKEN to a private random token of at least 16 characters before starting the bridge. Otherwise a random master token is generated in memory.
+The QR code is generated locally, expires after 120 seconds, and can be used only once. Each paired browser has a separate credential (valid for 24 hours, in memory on the bridge). Manage or disconnect devices from the laptop's pairing dialog. No master token appears in the QR. For programmatic API access, set INDOOR_MONITOR_TOKEN to a private random token of at least 16 characters before starting the bridge. Otherwise a random master token is generated in memory.
 
 If the wrong network adapter is selected, run `ipconfig` and use the Wi-Fi IPv4 address with `--lan-ip 192.168.1.42` (replace the example). If the phone cannot reach the site, check Windows Firewall for inbound TCP 8765 on the Private network profile, disconnect VPN if necessary, and avoid guest Wi-Fi with client isolation. Do not disable the firewall or forward this port on your router. HTTP on the LAN is not encrypted. Use a trusted private network only. For laptop-only mode, omit --host.
 
-Run only one bridge and close Arduino Serial Monitor or desktop.py before starting it. If COM7 is busy, close the older program rather than starting a second bridge. A second bridge on the same HTTP port fails before opening the serial port.
+Run only one bridge and close Arduino Serial Monitor before starting it. If COM7 is busy, close the older program rather than starting a second bridge. A second bridge on the same HTTP port fails before opening the serial port.
+
+QR pairing is adapted from [mmm0780wfos/IndoorMonitor](https://github.com/mmm0780wfos/IndoorMonitor/tree/feature/smart-pairing).
 
 ## Verify
 

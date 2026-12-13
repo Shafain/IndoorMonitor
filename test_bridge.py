@@ -59,6 +59,23 @@ class BridgeTests(unittest.TestCase):
         self.assertIn('co2_ppm,temp_c,rh_pct,valid,error',csv)
         self.assertIn('700,23,45,1,0',csv)
         self.assertIn('0,MISSING',csv)
+        self.assertEqual([r['humidity'] for r in b.session_readings(meta['id'])], [45, None])
+
+    def test_recording_chart_preserves_gaps_and_legacy_columns(self):
+        folder = Path(self.tmp.name) / 'data' / 'old_trial'
+        folder.mkdir(parents=True)
+        path = folder / 'readings.csv'
+        path.write_text(
+            'timestamp,elapsed_s,device_ms,co2_ppm,temp_c,rh_pct,valid,error,status,mean_co2\n'
+            't,5.25,5000,1100,22.8,41,1,0,VALID,900\n'
+            't,10,10000,,,,0,MISSING,OUTDATED,\n'
+            't,15,15000,800,nan,39,1,0,VALID,\n'
+            't,20,20000,820,21,43,1,0,VALID,921\n', encoding='utf-8')
+        rows = self.bridge.session_readings('old_trial')
+        self.assertEqual([row['time'] for row in rows], [5250, 10000, 15000, 20000])
+        self.assertEqual([row['co2'] for row in rows], [1100, None, None, 820])
+        self.assertEqual(rows[0]['temperature'], 22.8)
+        self.assertEqual(rows[-1]['humidity'], 43)
 
     def test_duplicate_recording_and_paths_rejected(self):
         b=self.bridge;b.start_session('Room','trial')

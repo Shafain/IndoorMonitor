@@ -1,11 +1,13 @@
 """Local USB-to-HTTP bridge for the web dashboard.
 
 Run: python bridge.py --port COM7
-Use the same USB port and CSV packet format as desktop.py.
 LAN: --host 0.0.0.0 enables QR pairing. Use a trusted LAN only.
 """
 import argparse
 import csv
+import io
+import math
+import socket
 import json
 import os
 from pathlib import Path
@@ -129,6 +131,33 @@ class Bridge:
             raise ValueError('Invalid session path.')
         return path.read_bytes()
 
+    def session_readings(self, session_id):
+        """Read either recorder format by column name, retaining missing samples."""
+        with self.lock:
+            data = self.session_csv(session_id)
+        rows = csv.DictReader(io.StringIO(data.decode('utf-8-sig'), newline=''))
+        readings = []
+        for row in rows:
+            try:
+                elapsed = float(row['elapsed_s'])
+            except (KeyError, ValueError, TypeError):
+                continue
+            if not math.isfinite(elapsed) or elapsed < 0:
+                continue
+            values = None
+            if row.get('valid') == '1':
+                try:
+                    # Reuse the USB parser's range, validity and error checks.
+                    fields = ['0', row['co2_ppm'], row['temp_c'], row['rh_pct'],
+                              '1', row.get('error') or '0']
+                    _, values, _ = parse_packet(','.join(fields))
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    pass
+            co2, temp, humidity = values or (None, None, None)
+            readings.append(dict(time=elapsed * 1000, co2=co2,
+                                 temperature=temp, humidity=humidity))
+        return readings
+
     def run(self, port):
         try:
             import serial
@@ -199,7 +228,7 @@ def make_handler(state, token='', pairing=None):
             paired = pairing and authorization.startswith('Bearer ') and pairing.authorized(authorization[7:])
             master = token and secrets.compare_digest(authorization.encode('utf-8'), ('Bearer '+token).encode('utf-8'))
             if token and not (local or master or paired):
-                self.reply(401, {'error':'Scan a new QR code or enter the bridge access token in Settings.'}); return False
+                self.reply(401, {'error':'On the laptop, select Connect mobile device and scan a new QR code.'}); return False
             if write and self.headers.get('Content-Type','').split(';')[0] != 'application/json':
                 self.reply(415, {'error':'Send JSON.'}); return False
             return True
@@ -212,6 +241,8 @@ def make_handler(state, token='', pairing=None):
                 try:
                     if path == '/api/status': self.reply(200, state.snapshot())
                     elif path == '/api/sessions': self.reply(200, state.sessions())
+                    elif re.fullmatch(r'/api/sessions/[A-Za-z0-9_-]+/readings', path):
+                        self.reply(200, state.session_readings(path.split('/')[3]))
                     elif re.fullmatch(r'/api/sessions/[A-Za-z0-9_-]+/csv', path):
                         self.reply(200, state.session_csv(path.split('/')[3]), 'text/csv; charset=utf-8', True)
                     else: self.reply(404, {'error':'Not found'})
@@ -232,7 +263,7 @@ def make_handler(state, token='', pairing=None):
                 if pairing:
                     handle_pairing_post(self, pairing)
                 else:
-                    self.reply(403, {'error':'Start the bridge in LAN mode to pair a device.'})
+                    self.reply(403, {'error':'Close the current bridge and open Start Monitor.bat to enable Wi-Fi pairing.'})
                 return
             if not self.allowed(write=True): return
             try:
@@ -270,7 +301,19 @@ def main():
             parser.error(str(exc))
         token = token or secrets.token_urlsafe(32)
     state = Bridge()
-    server = ThreadingHTTPServer((args.host,args.http_port), make_handler(state,token,pairing))
+    # On Windows prevent a second listener taking over localhost while another
+    # bridge owns the LAN port and the Arduino.
+    server = ThreadingHTTPServer((args.host, args.http_port), make_handler(state, token, pairing),
+                                 bind_and_activate=False)
+    try:
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            server.allow_reuse_address = False
+            server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        server.server_bind()
+        server.server_activate()
+    except OSError as exc:
+        server.server_close()
+        parser.error(f'Cannot listen on port {args.http_port}. Close any other Indoor bridge. {exc}')
     worker = threading.Thread(target=state.run, args=(args.port,), daemon=True); worker.start()
     print(f'Indoor Monitor: http://localhost:{args.http_port}', flush=True)
     print(f'USB source: {args.port}', flush=True)
